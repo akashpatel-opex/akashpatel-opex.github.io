@@ -1,1 +1,0 @@
-# akashpatel-opex.github.io
