@@ -147,7 +147,7 @@ dialog img{display:block;max-width:100%;max-height:68vh;margin:0 auto}dialog .bt
 #copy{margin-top:22px}
 form label{display:block;font-weight:600;margin-bottom:4px}
 .f{display:block;width:100%;font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--mut);border-radius:2px;padding:10px 12px;margin-bottom:16px}
-textarea.f{resize:vertical}.f::placeholder{color:var(--mut);opacity:1}#formStatus{margin-top:14px}.alink{font-weight:600}
+textarea.f{resize:vertical}.f::placeholder{color:var(--mut);opacity:1}#formStatus{margin-top:14px}.ways{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.f:autofill{box-shadow:inset 0 0 0 99px var(--sheet);-webkit-text-fill-color:var(--ink);caret-color:var(--ink)}.alink{font-weight:600}
 footer{border-top:1px solid var(--line);padding:22px 0;font-size:.95rem;color:var(--mut)}
 
 @media screen and (max-width:1000px){.gr{grid-template-columns:170px 1fr}.axis{left:170px}.key{padding-left:170px}.career,.skills,.calc,.talk{gap:36px}}
@@ -394,42 +394,43 @@ $('#dc').onclick=()=>dlg.close();dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
 $('#copy').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('ap191396@gmail.com')}catch(e){ok=false}
  const m=ok?'Email address copied':'Copy blocked. Select the address above';$('#copy').textContent=$('#copied').textContent=m;setTimeout(()=>{$('#copy').textContent='Copy email address';$('#copied').textContent=''},3000)};
 async function handleContact(e) {
-      e.preventDefault();
-      const form = e.target;
-      const button = form.querySelector('button[type="submit"]');
-      const status = document.getElementById('formStatus');
-      const data = Object.fromEntries(new FormData(form));
-      data._subject = 'Portfolio message from ' + data.name;
-      data._template = 'table';
-
-      button.disabled = true;
-      button.textContent = 'Sending…';
-      status.hidden = true;
-
-      try {
-        const res = await fetch('https://formsubmit.co/ajax/ap191396@gmail.com', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(data)
-        });
-        const result = await res.json();
-        if (!res.ok || String(result.success) !== 'true') throw new Error(result.message);
-        form.reset();
-        status.textContent = 'Message sent. Thank you!';
-      } catch (err) {
-        // Keep what was typed and offer the visitor's own email app instead
-        const link = document.createElement('a');
-        link.href = 'mailto:ap191396@gmail.com?subject=' + encodeURIComponent(data._subject) +
-          '&body=' + encodeURIComponent(data.message + '\n\nFrom: ' + data.name + ' (' + data.email + ')');
-        link.textContent = 'Send it from your email app';
-        link.className = 'alink';
-        status.textContent = 'The message could not be sent from this page. ';
-        status.appendChild(link);
-      }
-      status.hidden = false;
-      button.disabled = false;
-      button.textContent = 'Send Message';
-    }
+  e.preventDefault();
+  const form = e.target, button = form.querySelector('button[type="submit"]'), status = $('#formStatus');
+  const data = Object.fromEntries(new FormData(form));
+  data._subject = 'Portfolio message from ' + data.name;
+  data._template = 'table';
+  // The sending service only accepts messages from a published website
+  const live = /^https?:$/.test(location.protocol) && window.origin !== 'null';
+  button.disabled = true; button.textContent = 'Sending…'; status.hidden = true;
+  try {
+    if (!live) throw new Error('preview');
+    const res = await fetch('https://formsubmit.co/ajax/ap191396@gmail.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
+    });
+    const result = await res.json();
+    if (!res.ok || String(result.success) !== 'true') throw new Error(result.message);
+    form.reset();
+    status.textContent = 'Message sent. Thank you!';
+  } catch (err) {
+    // Keep what was typed and offer routes that carry the same message
+    const q = encodeURIComponent, text = data.message + '\n\nFrom: ' + data.name + ' (' + data.email + ')';
+    status.textContent = live ? 'The form could not send this. Your message is ready to go another way:'
+      : 'This is a preview copy, so the form cannot send yet. It needs the published website. Your message is ready to go another way:';
+    const row = document.createElement('span'); row.className = 'ways';
+    [['Gmail', 'https://mail.google.com/mail/?view=cm&fs=1&to=ap191396@gmail.com&su=' + q(data._subject) + '&body=' + q(text)],
+     ['WhatsApp', 'https://wa.me/917999286984?text=' + q(text)],
+     ['Email app', 'mailto:ap191396@gmail.com?subject=' + q(data._subject) + '&body=' + q(text)]].forEach(([name, href]) => {
+      const a = document.createElement('a'); a.className = 'btn'; a.textContent = name; a.href = href;
+      if (href.startsWith('https')) { a.target = '_blank'; a.rel = 'noopener'; }
+      row.append(a);
+    });
+    status.append(row);
+  }
+  status.hidden = false; button.disabled = false; button.textContent = 'Send Message';
+}
 
 /* ---- Theme, print, active section ---- */
 const themeBtn=$('#theme'),label=()=>themeBtn.textContent=root.dataset.theme==='dark'?'Light mode':'Dark mode';label();
